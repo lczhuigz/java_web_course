@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>学生信息管理系统 - MVC</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: "Microsoft YaHei", sans-serif; background:#f5f6fa; margin:0; padding:24px; }
+        .container { max-width: 960px; margin: 0 auto; background:#fff; padding:24px;
+            border-radius:10px; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+        h1 { font-size:20px; margin:0 0 18px; color:#2c3e50; }
+        .form-row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+        input, select { padding:8px 10px; border:1px solid #dcdfe6; border-radius:6px; font-size:14px; }
+        input:focus, select:focus { outline:none; border-color:#409eff; }
+        button { padding:8px 16px; border:none; border-radius:6px; cursor:pointer;
+            background:#409eff; color:#fff; font-size:14px; }
+        button:hover { opacity:.88; }
+        button.gray   { background:#909399; }
+        button.danger { background:#f56c6c; padding:4px 10px; font-size:13px; }
+        button.edit   { background:#67c23a; padding:4px 10px; font-size:13px; }
+        table { width:100%; border-collapse:collapse; font-size:14px; }
+        th, td { padding:10px 8px; border-bottom:1px solid #ebeef5; text-align:center; }
+        th { background:#fafafa; color:#606266; font-weight:600; }
+        tr:hover td { background:#f5f7fa; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>学生信息管理系统（MVC + Ajax）</h1>
+
+    <!-- 表单：添加 / 修改 -->
+    <form id="studentForm" class="form-row">
+        <input type="hidden" id="id">
+        <input id="sno"    placeholder="学号" required>
+        <input id="name"   placeholder="姓名" required>
+        <select id="gender">
+            <option value="男">男</option>
+            <option value="女">女</option>
+        </select>
+        <input id="age"    type="number" placeholder="年龄" min="0" max="150">
+        <input id="major"  placeholder="专业">
+        <button type="submit" id="submitBtn">添加</button>
+        <button type="button" class="gray" onclick="resetForm()">重置</button>
+    </form>
+
+    <!-- 数据表格 -->
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th><th>学号</th><th>姓名</th><th>性别</th><th>年龄</th><th>专业</th><th>操作</th>
+        </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+    </table>
+</div>
+
+<script>
+    const API = 'student';   // 对应 @WebServlet("/student")
+
+    /* ---------- 全局缓存，供修改时回填 ---------- */
+    let students = [];
+
+    /* ---------- 1. 加载列表 ---------- */
+    async function loadStudents() {
+        const resp = await fetch(API + '?action=list');
+        const json = await resp.json();
+        if (json.code !== 200) { alert(json.msg); return; }
+
+        students = json.data;
+        const tbody = document.getElementById('tbody');
+        if (students.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7">暂无数据</td></tr>';
+            return;
+        }
+        tbody.innerHTML = students.map(s => `
+        <tr>
+            <td>${s.id}</td>
+            <td>${esc(s.sno)}</td>
+            <td>${esc(s.name)}</td>
+            <td>${esc(s.gender)}</td>
+            <td>${s.age}</td>
+            <td>${esc(s.major)}</td>
+            <td>
+                <button class="edit"   onclick="editStudent(${s.id})">修改</button>
+                <button class="danger" onclick="deleteStudent(${s.id})">删除</button>
+            </td>
+        </tr>`).join('');
+    }
+
+    /* ---------- 2. 添加 / 修改（同一表单） ---------- */
+    document.getElementById('studentForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const id = document.getElementById('id').value;
+
+        const params = new URLSearchParams();
+        params.append('action', id ? 'update' : 'add');
+        if (id) params.append('id', id);
+        params.append('sno',    document.getElementById('sno').value.trim());
+        params.append('name',   document.getElementById('name').value.trim());
+        params.append('gender', document.getElementById('gender').value);
+        params.append('age',    document.getElementById('age').value || '0');
+        params.append('major',  document.getElementById('major').value.trim());
+
+        const resp = await fetch(API, { method: 'POST', body: params });
+        const json = await resp.json();
+        alert(json.msg);
+        if (json.code === 200) { resetForm(); loadStudents(); }
+    });
+
+    /* ---------- 3. 点击“修改”：回填表单 ---------- */
+    function editStudent(id) {
+        const s = students.find(x => x.id === id);
+        if (!s) return;
+        document.getElementById('id').value     = s.id;
+        document.getElementById('sno').value    = s.sno;
+        document.getElementById('name').value   = s.name;
+        document.getElementById('gender').value = s.gender || '男';
+        document.getElementById('age').value    = s.age;
+        document.getElementById('major').value  = s.major || '';
+        document.getElementById('submitBtn').textContent = '保存修改';
+    }
+
+    /* ---------- 4. 删除 ---------- */
+    async function deleteStudent(id) {
+        if (!confirm('确定删除该学生吗？')) return;
+        const params = new URLSearchParams({ action: 'delete', id });
+        const resp = await fetch(API, { method: 'POST', body: params });
+        const json = await resp.json();
+        alert(json.msg);
+        loadStudents();
+    }
+
+    /* ---------- 5. 重置表单 ---------- */
+    function resetForm() {
+        document.getElementById('studentForm').reset();
+        document.getElementById('id').value = '';
+        document.getElementById('submitBtn').textContent = '添加';
+    }
+
+    /* ---------- 防 XSS ---------- */
+    function esc(str) {
+        return String(str ?? '').replace(/[&<>"']/g,
+            c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    /* 页面加载 */
+    loadStudents();
+</script>
+</body>
+</html>
