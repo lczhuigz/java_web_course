@@ -77,7 +77,7 @@
     </dependencies>
 
     <build>
-        <finalName>student-mvc</finalName>
+        <finalName>lab06</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
