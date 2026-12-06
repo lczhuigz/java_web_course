@@ -1,0 +1,3 @@
+[submodule "final_project/campus_trade"]
+	path = final_project/campus_trade
+	url = git@github.com:lczhuigz/campus_trade.git
